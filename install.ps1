@@ -4,7 +4,7 @@ $ProgressPreference = 'SilentlyContinue'
 
 $DefaultZipUrl = 'https://raw.githubusercontent.com/VinhDat267/nightshade-reader/main/nightshade-reader-2.4.1-clean.zip'
 $DefaultStartUrl = 'https://lms.fit.hanu.vn'
-$ExpectedSha256 = '33A766765DA942FBC27120BD9CCE5B26AD9B5DD8633E0EE848567A59FEDCEC08'
+$ExpectedSha256 = '8127A5BF93D1E78D63E7C970BBF3DE2CA869971F5E1503FAC313FE30B4BCAB20'
 
 $ZipUrl = if ($env:NS_ZIP_URL) { $env:NS_ZIP_URL } else { $DefaultZipUrl }
 $StartUrl = if ($env:NS_START_URL) { $env:NS_START_URL } else { $DefaultStartUrl }
