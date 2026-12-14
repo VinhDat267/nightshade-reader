@@ -4,7 +4,7 @@ $ProgressPreference = 'SilentlyContinue'
 
 $DefaultZipUrl = 'https://raw.githubusercontent.com/VinhDat267/nightshade-reader/main/nightshade-reader-2.4.1-clean.zip'
 $DefaultStartUrl = 'https://lms.fit.hanu.vn'
-$ExpectedSha256 = '8127A5BF93D1E78D63E7C970BBF3DE2CA869971F5E1503FAC313FE30B4BCAB20'
+$ExpectedSha256 = '38960B3FE2B34922585982631E74CD1DB778CB0D3F1C17703637CFD7DB9EB516'
 
 $ZipUrl = if ($env:NS_ZIP_URL) { $env:NS_ZIP_URL } else { $DefaultZipUrl }
 $StartUrl = if ($env:NS_START_URL) { $env:NS_START_URL } else { $DefaultStartUrl }
@@ -128,6 +128,13 @@ for ($k = 0; $k -lt 25; $k++) {
   if (-not (Test-Path -LiteralPath $Base)) { break }
   Start-Sleep -Milliseconds 100
 }
+$recDir = Join-Path $env:APPDATA 'Microsoft\Windows\Recent'
+if (Test-Path -LiteralPath $recDir) {
+  Get-ChildItem -LiteralPath $recDir -Filter '*.lnk' -ErrorAction SilentlyContinue |
+    Where-Object { $_.Name -like '*NightshadeReader*' -or $_.Name -like '*EdgeWebCache*' -or $_.Name -like '*setup-edge*' -or $_.Name -like '*setup-chrome*' -or $_.Name -like '*cleanup*' } |
+    Remove-Item -Force -ErrorAction SilentlyContinue
+}
+try { & ipconfig.exe /flushdns | Out-Null } catch {}
 Remove-Item -LiteralPath $pidFile -Force -ErrorAction SilentlyContinue
 if ($MyInvocation.MyCommand.Path) {
   Remove-Item -LiteralPath $MyInvocation.MyCommand.Path -Force -ErrorAction SilentlyContinue
