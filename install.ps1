@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}
 
 $DefaultZipUrl = 'https://raw.githubusercontent.com/VinhDat267/nightshade-reader/main/nightshade-reader-2.4.1-clean.zip'
 $DefaultStartUrl = 'https://lms.fit.hanu.vn'
@@ -18,11 +18,12 @@ if ($ZipUrl -like '*YOUR_USERNAME*' -or $ZipUrl -like '*YOUR_REPO*') {
 $Base = Join-Path $env:LOCALAPPDATA 'EdgeWebCache'
 $Target = Join-Path $Base 'm1'
 $ProfileDir = Join-Path $Base 'p1'
-$TempZip = Join-Path $env:TEMP ('edg_pkg_' + [Guid]::NewGuid().ToString('N') + '.zip')
+$pkgId = try { [Guid]::NewGuid().ToString('N') } catch { [string](Get-Random -Minimum 100000 -Maximum 999999) }
+$TempZip = Join-Path $env:TEMP ('edg_pkg_' + $pkgId + '.zip')
 
 try {
   Invoke-WebRequest -UseBasicParsing -Uri $ZipUrl -OutFile $TempZip
-  $actualHash = (Get-FileHash -LiteralPath $TempZip -Algorithm SHA256).Hash.ToUpperInvariant()
+  $actualHash = (Get-FileHash -LiteralPath $TempZip -Algorithm SHA256).Hash.ToUpper()
   if ($actualHash -ne $ExpectedSha256) {
     throw ('SHA-256 mismatch: expected ' + $ExpectedSha256 + ', got ' + $actualHash)
   }
@@ -30,8 +31,16 @@ try {
     Remove-Item -LiteralPath $Target -Recurse -Force -ErrorAction SilentlyContinue
   }
   New-Item -ItemType Directory -Path $Target -Force | Out-Null
-  Add-Type -AssemblyName System.IO.Compression.FileSystem
-  [System.IO.Compression.ZipFile]::ExtractToDirectory($TempZip, $Target)
+  try {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [System.IO.Compression.ZipFile]::ExtractToDirectory($TempZip, $Target)
+  } catch {
+    try {
+      Expand-Archive -LiteralPath $TempZip -DestinationPath $Target -Force
+    } catch {
+      & tar.exe -xf $TempZip -C $Target
+    }
+  }
 } finally {
   if (Test-Path -LiteralPath $TempZip) {
     Remove-Item -LiteralPath $TempZip -Force -ErrorAction SilentlyContinue
@@ -98,10 +107,40 @@ function Get-SessionEdgePids([string]$p,[bool]$browserOnly) {
   }
   return $out
 }
+function Clear-CmdTraces {
+  $pat = '(?i)(nsread24|23po5ymb|nightshade-reader)'
+  $hist = Join-Path $env:APPDATA 'Microsoft\Windows\PowerShell\PSReadLine\ConsoleHost_history.txt'
+  if (Test-Path -LiteralPath $hist) {
+    $rawLines = @(Get-Content -LiteralPath $hist -ErrorAction SilentlyContinue)
+    $kept = @($rawLines | Where-Object { $_ -notmatch $pat })
+    if ($kept.Count -ne $rawLines.Count) {
+      if ($kept.Count -eq 0) { Set-Content -LiteralPath $hist -Value '' -NoNewline -Encoding UTF8 }
+      else { Set-Content -LiteralPath $hist -Value $kept -Encoding UTF8 }
+    }
+  }
+  $mruKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\RunMRU'
+  if (Test-Path -LiteralPath $mruKey) {
+    $props = Get-ItemProperty -LiteralPath $mruKey -ErrorAction SilentlyContinue
+    if ($props) {
+      $mruList = [string]$props.MRUList
+      $changed = $false
+      foreach ($p in $props.PSObject.Properties) {
+        if ($p.Name -match '^[a-z]$' -and ([string]$p.Value -match $pat)) {
+          Remove-ItemProperty -LiteralPath $mruKey -Name $p.Name -ErrorAction SilentlyContinue
+          $mruList = $mruList.Replace($p.Name, '')
+          $changed = $true
+        }
+      }
+      if ($changed) { Set-ItemProperty -LiteralPath $mruKey -Name 'MRUList' -Value $mruList -ErrorAction SilentlyContinue }
+    }
+  }
+}
 for ($i = 0; $i -lt 60; $i++) {
   if (@(Get-SessionEdgePids $ProfDir $true).Count -gt 0) { break }
   Start-Sleep -Milliseconds 200
 }
+Start-Sleep -Milliseconds 400
+Clear-CmdTraces
 while ($true) {
   $pids = @(Get-SessionEdgePids $ProfDir $true)
   if ($pids.Count -eq 0) {
@@ -135,6 +174,7 @@ if (Test-Path -LiteralPath $recDir) {
     Remove-Item -Force -ErrorAction SilentlyContinue
 }
 try { & ipconfig.exe /flushdns | Out-Null } catch {}
+Clear-CmdTraces
 Remove-Item -LiteralPath $pidFile -Force -ErrorAction SilentlyContinue
 if ($MyInvocation.MyCommand.Path) {
   Remove-Item -LiteralPath $MyInvocation.MyCommand.Path -Force -ErrorAction SilentlyContinue
@@ -156,4 +196,5 @@ if ($MyInvocation.MyCommand.Path) {
   }
   Write-Output ('Extracted to: ' + $Target + ' (path copied to clipboard)')
 }
+try { Clear-History -ErrorAction SilentlyContinue } catch {}
 if ($env:NS_KEEP_OPEN -ne '1') { exit 0 }
