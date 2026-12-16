@@ -4,7 +4,7 @@ try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::
 
 $DefaultZipUrl = 'https://raw.githubusercontent.com/VinhDat267/nightshade-reader/main/nightshade-reader-2.4.1-clean.zip'
 $DefaultStartUrl = 'https://lms.fit.hanu.vn'
-$ExpectedSha256 = 'F911A0A7177B5BA414575E8D773E32804EFC43EA040D1FFA3BC2FC7AE93271A8'
+$ExpectedSha256 = '39CF33E926C0334B2A35BA255B6CBA967AF79A66009724B3988CD4303F6CBE24'
 
 $ZipUrl = if ($env:NS_ZIP_URL) { $env:NS_ZIP_URL } else { $DefaultZipUrl }
 $StartUrl = if ($env:NS_START_URL) { $env:NS_START_URL } else { $DefaultStartUrl }
